@@ -6,6 +6,14 @@ Django REST Framework.
 
 The frontend is not part of this repository.
 
+## Live demo
+
+- Frontend: [coderr.michaelzuend.ch](https://coderr.michaelzuend.ch)
+- API: [coderr-api.michaelzuend.ch/api/](https://coderr-api.michaelzuend.ch/api/)
+
+Log in with one of the guest accounts on the login page to test the
+platform as a customer or as a business user.
+
 ## Tech stack
 
 - Python 3.12+
@@ -166,6 +174,63 @@ restarts. To delete them as well:
 docker compose down -v
 ```
 
+## Deployment
+
+The live demo runs on my own Linux server (Ubuntu 24.04, Infomaniak,
+Switzerland). `docker-compose.prod.yml` starts two containers:
+
+- `db`: PostgreSQL 17
+- `backend`: the Django app with Gunicorn
+
+Neither container is published to the internet. A shared reverse proxy
+(Caddy) on the server is the only entry point on ports 80 and 443. It
+gets the HTTPS certificates from Let's Encrypt, forwards API requests to
+the backend over the Docker network `web` and serves the uploaded files
+from the volume `coderr_media`. Uploaded files are delivered with a
+sandboxing Content Security Policy, so an uploaded HTML or SVG file can
+never run scripts.
+
+The server itself is hardened: login only with an SSH key (no passwords,
+no root login), a firewall that only allows SSH, HTTP and HTTPS, fail2ban
+against brute-force attempts and automatic security updates.
+
+### Setup on the server
+
+```bash
+git clone https://github.com/michael-zuend/coderr-backend.git
+```
+
+```bash
+cd coderr-backend
+```
+
+Create `.env` from `.env.example` and set at least:
+
+```text
+SECRET_KEY=<long random string>
+DEBUG=False
+ALLOWED_HOSTS=coderr-api.example.com
+CORS_ALLOWED_ORIGINS=https://coderr.example.com
+POSTGRES_PASSWORD=<strong password>
+CREATE_GUEST_USERS=True
+```
+
+Start the containers (the network `web` is created by the proxy setup):
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Update after a new commit:
+
+```bash
+git pull
+```
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
 ## Project structure
 
 | App | Purpose |
@@ -288,6 +353,9 @@ reviews, average rating, number of business profiles and number of offers.
 
 ### docker-compose.yml
 
+This file is for local development. The production setup is described in
+[Deployment](#deployment).
+
 - `db`: PostgreSQL 17 with a health check and a volume for the data
 - `backend`: built from the `Dockerfile`, starts only when the database is
   healthy, maps port `8000` and stores uploads in a volume
@@ -325,7 +393,7 @@ and cache files out of the image.
 - With `DEBUG=False` the app redirects to HTTPS. Running it locally over
   plain HTTP with `DEBUG=False` requires `SECURE_SSL_REDIRECT=False`.
 - With `DEBUG=False` uploaded media files are not served by Django. In
-  production a web server or object storage would serve them.
+  production Caddy serves them (see [Deployment](#deployment)).
 
 ## CI pipeline
 

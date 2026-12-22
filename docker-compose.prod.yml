@@ -1,0 +1,47 @@
+# Production setup on the server: PostgreSQL and the backend.
+# Nothing is published to the internet directly. The shared reverse proxy
+# (Caddy) on the server reaches the backend over the external network
+# "web" and serves the uploaded files from the volume "coderr_media".
+#
+# Start: docker compose -f docker-compose.prod.yml up -d --build
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_HOST=db
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - media_data:/app/media
+    networks:
+      default:
+      web:
+        aliases:
+          - coderr-backend
+
+volumes:
+  postgres_data:
+  media_data:
+    name: coderr_media
+
+networks:
+  web:
+    external: true
