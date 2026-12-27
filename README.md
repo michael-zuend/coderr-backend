@@ -131,6 +131,14 @@ guest login of the frontend:
 | `andrey` | `asdasd` | customer |
 | `kevin` | `asdasd24` | business |
 
+### Demo data
+
+`python manage.py seed_demo_data` fills the platform with demo content for
+the live demo: three business users, four offers with all three packages,
+orders and reviews. It can run more than once without creating duplicates.
+The extra demo accounts get no usable password, so only the guest accounts
+can log in.
+
 ## Setup with Docker
 
 Docker Desktop must be running.
